@@ -1,9 +1,10 @@
 import {
-  BoxGeometry, CircleGeometry, CylinderGeometry, ExtrudeGeometry, Group, MathUtils, Mesh, MeshStandardMaterial,
-  PlaneGeometry, Shape, SphereGeometry, type BufferGeometry, type Material, type Object3D,
+  BoxGeometry, BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute,
+  Group, MathUtils, Mesh, MeshStandardMaterial, PlaneGeometry, Shape, SphereGeometry, type Material, type Object3D,
 } from "three";
 import { OBJExporter } from "three/addons/exporters/OBJExporter.js";
 import type { SceneObject } from "./model";
+import { decodeFloats } from "./objGeometry";
 
 function surface(color: string, roughness = 0.5, metalness = 0) {
   return new MeshStandardMaterial({ color, roughness, metalness });
@@ -113,6 +114,17 @@ export function makeObject(data: SceneObject): Group {
   let object: Group;
   if (data.kind === "cabinet") object = cabinetGroup(tint);
   else if (data.kind === "speakers") object = driverGroup(tint);
+  else if (data.kind === "obj" && data.geometry) {
+    const { vertexCount, positions, normals, uvs } = data.geometry;
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new Float32BufferAttribute(decodeFloats(positions, vertexCount * 3), 3));
+    geometry.setAttribute("normal", new Float32BufferAttribute(decodeFloats(normals, vertexCount * 3), 3));
+    if (uvs) geometry.setAttribute("uv", new Float32BufferAttribute(decodeFloats(uvs, vertexCount * 2), 2));
+    geometry.computeBoundingBox();
+    tint.side = DoubleSide;
+    object = new Group();
+    mesh(object, geometry, tint).name = data.name;
+  }
   else {
     object = new Group();
     const geometry = data.kind === "cube" ? new BoxGeometry(1, 1, 1) :
@@ -123,6 +135,7 @@ export function makeObject(data: SceneObject): Group {
   }
   object.userData.id = data.id;
   object.userData.kind = data.kind;
+  object.userData.geometry = data.geometry;
   object.userData.tint = tint;
   applyObject(object, data);
   return object;

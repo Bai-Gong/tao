@@ -22,6 +22,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npm run build
   desktop:
     name: macOS 桌面检查
@@ -30,4 +31,4 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup update stable
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
-      - run: cargo check --manifest-path src-tauri/Cargo.toml --locked
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked

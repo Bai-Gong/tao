@@ -10,7 +10,7 @@ import { applyObject, disposeObjects, makeObject, stats } from "./objects";
 import { clampTransform, type SceneObject, type TransformKey, type Vector } from "./model";
 
 export type Tool = "select" | "translate" | "rotate" | "scale" | "orbit" | "pan";
-export type ViewCommand = "reset" | "frame" | "x" | "y" | "z";
+export type ViewCommand = "reset" | "frame" | "scene" | "x" | "y" | "z";
 
 interface ViewportProps {
   objects: SceneObject[];
@@ -249,9 +249,10 @@ export function Viewport(props: ViewportProps) {
     let lastObjects: SceneObject[] | undefined;
     function update(next: ViewportProps) {
       if (lastObjects !== next.objects) {
-        const present = new Map(next.objects.map(item => [item.id, item.kind]));
+        const present = new Map(next.objects.map(item => [item.id, item]));
         for (const [id, item] of items) {
-          if (present.get(id) === item.userData.kind) continue;
+          const object = present.get(id);
+          if (object && object.kind === item.userData.kind && object.geometry === item.userData.geometry) continue;
           if (transform.object === item) transform.detach();
           disposeObjects(item);
           item.removeFromParent();
@@ -298,16 +299,33 @@ export function Viewport(props: ViewportProps) {
       if (command === "reset") {
         camera.position.copy(homeCamera);
         controls.target.copy(homeTarget);
+        camera.near = 0.05;
+        camera.far = 200;
+        controls.minDistance = 0.3;
+        controls.maxDistance = 105;
+        camera.updateProjectionMatrix();
         viewMode = "用户透视";
-      } else if (command === "frame") {
-        const box = new Box3().setFromObject(lastSelected ?? model);
+      } else if (command === "frame" || command === "scene") {
+        const box = new Box3();
+        if (command === "frame" && lastSelected) box.expandByObject(lastSelected);
+        else for (const item of items.values()) {
+          if (item.visible) box.expandByObject(item);
+        }
         if (!box.isEmpty()) {
           const center = box.getCenter(new Vector3());
           const size = box.getSize(new Vector3());
-          const distance = Math.max(size.x, size.y, size.z, 0.3) / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)));
+          const radius = Math.max(size.length() / 2, 0.0005);
+          const verticalHalfFov = MathUtils.degToRad(camera.fov / 2);
+          const horizontalHalfFov = Math.atan(Math.tan(verticalHalfFov) * camera.aspect);
+          const distance = radius / Math.sin(Math.min(verticalHalfFov, horizontalHalfFov)) * 1.15;
+          camera.near = Math.min(0.05, distance / 100);
+          camera.far = Math.max(200, distance * 8);
+          controls.minDistance = Math.min(0.3, distance / 5);
+          controls.maxDistance = Math.max(105, distance * 4);
+          camera.updateProjectionMatrix();
           const direction = camera.position.clone().sub(controls.target).normalize();
           controls.target.copy(center);
-          camera.position.copy(center).addScaledVector(direction, distance * 1.55);
+          camera.position.copy(center).addScaledVector(direction, distance);
         }
         viewMode = "用户透视";
       } else {

@@ -1,5 +1,7 @@
-export type ObjectKind = "cabinet" | "speakers" | "cube" | "sphere" | "cylinder" | "plane";
-export type PrimitiveKind = Exclude<ObjectKind, "cabinet" | "speakers">;
+import { maxProjectBytes, maxSceneObjCount, maxSceneObjTriangles, validateGeometryData, validateGeometrySize, type ObjGeometry } from "./objGeometry";
+
+export type ObjectKind = "cabinet" | "speakers" | "cube" | "sphere" | "cylinder" | "plane" | "obj";
+export type PrimitiveKind = Exclude<ObjectKind, "cabinet" | "speakers" | "obj">;
 export type Vector = [number, number, number];
 export type TransformKey = "position" | "rotation" | "scale";
 
@@ -14,6 +16,7 @@ export interface SceneObject {
   color: string;
   roughness: number;
   metalness: number;
+  geometry?: ObjGeometry;
 }
 
 export interface SceneProject {
@@ -26,7 +29,7 @@ export const primitiveNames: Record<PrimitiveKind, string> = {
   cube: "立方体", sphere: "球体", cylinder: "圆柱体", plane: "平面",
 };
 
-const kinds: ObjectKind[] = ["cabinet", "speakers", "cube", "sphere", "cylinder", "plane"];
+const kinds: ObjectKind[] = ["cabinet", "speakers", "cube", "sphere", "cylinder", "plane", "obj"];
 
 function createObject(kind: ObjectKind, name: string, color: string, position: Vector): SceneObject {
   return {
@@ -47,14 +50,30 @@ export function newProject(): SceneProject {
 }
 
 export function addPrimitive(project: SceneProject, kind: PrimitiveKind): SceneObject {
-  const base = primitiveNames[kind];
+  const right = Math.max(-1, ...project.objects.map(object => object.position[0])) + (project.objects.length ? 1.45 : 1);
+  return createObject(kind, objectName(project, primitiveNames[kind]), "#bb825f", [clampTransform("position", right), kind === "plane" ? 0.005 : 0.5, 0]);
+}
+
+function objectName(project: SceneProject, base: string) {
   let name = base;
   let suffix = 1;
   while (project.objects.some(object => object.name === name)) {
     name = `${base} ${String(suffix++).padStart(2, "0")}`;
   }
-  const right = Math.max(-1, ...project.objects.map(object => object.position[0])) + (project.objects.length ? 1.45 : 1);
-  return createObject(kind, name, "#bb825f", [clampTransform("position", right), kind === "plane" ? 0.005 : 0.5, 0]);
+  return name;
+}
+
+export function addObj(project: SceneProject, fileName: string, geometry: ObjGeometry, center: Vector): SceneObject {
+  if (project.objects.filter(object => object.kind === "obj").length >= maxSceneObjCount) {
+    throw new Error("陶工程最多可包含 64 个 OBJ 网格");
+  }
+  const triangles = project.objects.reduce((count, object) => count + (object.geometry?.vertexCount ?? 0) / 3, 0);
+  if (triangles + validateGeometrySize(geometry) > maxSceneObjTriangles) {
+    throw new Error("工程中的 OBJ 三角面总数不能超过 30 万");
+  }
+  const stem = fileName.replace(/\.obj$/i, "").trim() || "导入网格";
+  const object = createObject("obj", objectName(project, stem), "#b4a08c", center);
+  return { ...object, geometry };
 }
 
 export function clampTransform(key: TransformKey, value: number) {
@@ -64,11 +83,14 @@ export function clampTransform(key: TransformKey, value: number) {
 }
 
 export function parseProject(contents: string): SceneProject {
+  if (contents.length > maxProjectBytes) throw new Error("陶工程超过 64 MiB，无法打开");
   const data = JSON.parse(contents) as SceneProject | null;
   if (data?.version !== 1 || typeof data.title !== "string" || !Array.isArray(data.objects)) {
     throw new Error("无法读取此工程文件");
   }
   const known = new Set<string>();
+  let importedTriangles = 0;
+  let importedCount = 0;
   for (const object of data.objects) {
     if (object == null || typeof object.id !== "string" || known.has(object.id) || typeof object.name !== "string" ||
         !kinds.includes(object.kind) || typeof object.visible !== "boolean" ||
@@ -83,7 +105,17 @@ export function parseProject(contents: string): SceneProject {
         throw new Error("工程中的对象变换无效");
       }
     }
+    if (object.kind === "obj") {
+      importedTriangles += validateGeometrySize(object.geometry);
+      importedCount++;
+    }
+    else if (object.geometry !== undefined) throw new Error("工程中的对象几何类型无效");
     known.add(object.id);
+  }
+  if (importedCount > maxSceneObjCount) throw new Error("陶工程最多可包含 64 个 OBJ 网格");
+  if (importedTriangles > maxSceneObjTriangles) throw new Error("工程中的 OBJ 三角面总数不能超过 30 万");
+  for (const object of data.objects) {
+    if (object.geometry) validateGeometryData(object.geometry);
   }
   return data;
 }

@@ -4,12 +4,13 @@ import {
   Hand, Layers3, Magnet, MousePointer2, Move, Orbit, Plus, RotateCcw, Scale, Search, Square, SwatchBook, X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { fileName, openProject, saveDocument } from "./desktop";
+import { fileName, openObj, openProject, readLocalFile, saveDocument } from "./desktop";
 import {
-  addPrimitive, clampTransform, defaultScene, newProject, parseProject, primitiveNames,
+  addObj, addPrimitive, clampTransform, defaultScene, newProject, parseProject, primitiveNames,
   type PrimitiveKind, type SceneObject, type SceneProject, type TransformKey,
 } from "./model";
 import { exportObj } from "./objects";
+import { importObj } from "./objImport";
 import { Viewport, type Tool, type ViewCommand } from "./Viewport";
 
 type Workspace = "scene" | "model" | "materials";
@@ -107,6 +108,7 @@ export function App() {
   const projectRef = useRef(project);
   const history = useRef<{ undo: SceneProject[]; redo: SceneProject[] }>({ undo: [], redo: [] });
   const sceneFile = useRef<HTMLInputElement>(null);
+  const objFile = useRef<HTMLInputElement>(null);
   const selected = project.objects.find(item => item.id === selectedId);
   const dirty = saved !== project;
   const supportsExport = project.objects.some(item => item.visible);
@@ -137,13 +139,17 @@ export function App() {
   function add(kind: PrimitiveKind) {
     const current = projectRef.current;
     const object = addPrimitive(current, kind);
+    addObject(current, object);
+    setNotice(`已添加 ${object.name}`);
+  }
+
+  function addObject(current: SceneProject, object: SceneObject) {
     commit({ ...current, objects: [...current.objects, object] });
     setSelectedId(object.id);
     setExpanded(true);
     setQuery("");
     if (tool === "orbit" || tool === "pan") setTool("translate");
     view("frame");
-    setNotice(`已添加 ${object.name}`);
   }
 
   function removeSelected() {
@@ -185,7 +191,7 @@ export function App() {
     setExpanded(true);
     setQuery("");
     chooseWorkspace("scene");
-    view(newPath ? "frame" : "reset");
+    view(newPath ? "scene" : "reset");
   }
 
   function allowReplace() { return !dirty || window.confirm("当前工程有未保存的更改。继续并放弃这些更改？"); }
@@ -219,6 +225,21 @@ export function App() {
       if (!file) return;
       install(parseProject(file.contents), file.path);
       setNotice(`已打开 ${fileName(file.path)}`);
+    });
+  }
+
+  function insertObj(name: string, contents: string) {
+    const mesh = importObj(contents);
+    const current = projectRef.current;
+    const object = addObj(current, name, mesh.geometry, mesh.center);
+    addObject(current, object);
+    setNotice(`已导入 ${object.name}`);
+  }
+
+  function importDocument() {
+    void perform(async () => {
+      const file = await openObj(objFile.current);
+      if (file) insertObj(fileName(file.path), file.contents);
     });
   }
 
@@ -284,6 +305,7 @@ export function App() {
     ["文件", [
       { label: "新建工程", shortcut: `${shortcut}N`, action: newDocument, disabled: busy },
       { label: "打开工程", shortcut: `${shortcut}O`, action: openDocument, disabled: busy },
+      { label: "导入 OBJ", action: importDocument, disabled: busy },
       { label: "保存工程", shortcut: `${shortcut}S`, action: saveProject, disabled: busy },
       { label: "工程另存为", action: () => saveProject(true), disabled: busy },
       { label: "导出 OBJ", action: saveObj, disabled: busy || !supportsExport },
@@ -452,9 +474,14 @@ export function App() {
       const file = event.currentTarget.files?.[0];
       event.currentTarget.value = "";
       if (file) void perform(async () => {
-        install(parseProject(await file.text()), file.name);
+        install(parseProject(await readLocalFile(file, "tao")), file.name);
         setNotice(`已打开 ${file.name}`);
       });
+    }} />
+    <input ref={objFile} type="file" hidden accept=".obj" onChange={event => {
+      const file = event.currentTarget.files?.[0];
+      event.currentTarget.value = "";
+      if (file) void perform(async () => insertObj(file.name, await readLocalFile(file, "obj")));
     }} />
   </div>;
 }

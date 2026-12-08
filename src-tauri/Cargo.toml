@@ -1,0 +1,13 @@
+[package]
+name = "tao"
+version = "0.1.0"
+edition = "2024"
+description = "百工·陶桌面三维建模工作台"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tempfile = "3"

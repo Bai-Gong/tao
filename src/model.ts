@@ -63,7 +63,7 @@ function objectName(project: SceneProject, base: string) {
   return name;
 }
 
-export function addObj(project: SceneProject, fileName: string, geometry: ObjGeometry, center: Vector): SceneObject {
+function checkMeshCapacity(project: SceneProject, geometry: ObjGeometry) {
   if (project.objects.filter(object => object.kind === "obj").length >= maxSceneObjCount) {
     throw new Error("陶工程最多可包含 64 个 OBJ 网格");
   }
@@ -71,6 +71,19 @@ export function addObj(project: SceneProject, fileName: string, geometry: ObjGeo
   if (triangles + validateGeometrySize(geometry) > maxSceneObjTriangles) {
     throw new Error("工程中的 OBJ 三角面总数不能超过 30 万");
   }
+}
+
+export function duplicateObject(project: SceneProject, source: SceneObject): SceneObject {
+  if (source.geometry) checkMeshCapacity(project, source.geometry);
+  return {
+    ...structuredClone(source),
+    id: crypto.randomUUID(),
+    name: objectName(project, source.name + " 副本"),
+  };
+}
+
+export function addObj(project: SceneProject, fileName: string, geometry: ObjGeometry, center: Vector): SceneObject {
+  checkMeshCapacity(project, geometry);
   const stem = fileName.replace(/\.obj$/i, "").trim() || "导入网格";
   const object = createObject("obj", objectName(project, stem), "#b4a08c", center);
   return { ...object, geometry };

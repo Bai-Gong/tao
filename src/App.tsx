@@ -6,7 +6,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fileName, openObj, openProject, readLocalFile, saveDocument } from "./desktop";
 import {
-  addObj, addPrimitive, clampTransform, defaultScene, newProject, parseProject, primitiveNames,
+  addObj, addPrimitive, duplicateObject, clampTransform, defaultScene, newProject, parseProject, primitiveNames,
   type PrimitiveKind, type SceneObject, type SceneProject, type TransformKey,
 } from "./model";
 import { exportObj } from "./objects";
@@ -313,6 +313,18 @@ export function App() {
     ["编辑", [
       { label: "撤销", shortcut: `${shortcut}Z`, action: () => undo(), disabled: !history.current.undo.length },
       { label: "重做", shortcut: `⇧${shortcut}Z`, action: () => undo(true), disabled: !history.current.redo.length },
+      { label: "复制对象", disabled: !selected, action: () => {
+        if (!selected) return;
+        try {
+          addObject(projectRef.current, duplicateObject(projectRef.current, selected));
+          setNotice("已在原位复制对象，可移动副本");
+        } catch (error) {
+          setNotice(error instanceof Error ? error.message : String(error));
+        }
+      } },
+      { label: "重置变换", disabled: !selected, action: () => {
+        if (selected) patchObject(selected.id, { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] });
+      } },
       { label: "删除对象", shortcut: "Delete", action: removeSelected, disabled: !selected },
     ]],
     ["对象", [

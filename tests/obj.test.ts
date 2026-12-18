@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addObj, defaultScene, parseProject, type SceneProject } from "../src/model";
+import { addObj, duplicateObject, defaultScene, parseProject, type SceneProject } from "../src/model";
 import { decodeFloats, maxObjTriangles } from "../src/objGeometry";
 import { importObj } from "../src/objImport";
 import { exportObj } from "../src/objects";
@@ -84,4 +84,20 @@ describe("OBJ 导入", () => {
     project.objects.push(item);
     expect(() => parseProject(JSON.stringify(project))).toThrow("几何数据不完整");
   });
+});
+
+it("复制网格保留几何和独立变换，避免重名并遵守工程容量", () => {
+  const project = emptyScene();
+  const { geometry, center } = importObj(triangle);
+  const source = addObj(project, "面片.obj", geometry, center);
+  project.objects.push(source);
+  const copy = duplicateObject(project, source);
+  expect(copy.id).not.toBe(source.id);
+  expect(copy.geometry).toEqual(source.geometry);
+  expect(copy.position).not.toBe(source.position);
+  project.objects.push(copy);
+  expect(duplicateObject(project, source).name).not.toBe(copy.name);
+  expect(parseProject(JSON.stringify(project)).objects).toHaveLength(2);
+  project.objects = Array(64).fill(source);
+  expect(() => duplicateObject(project, source)).toThrow("64");
 });

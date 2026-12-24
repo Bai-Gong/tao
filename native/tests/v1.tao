@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "title": "弧箱 A01 · 桌面音箱",
+  "objects": [
+    {
+      "id": "b562d5a1-ad9a-428c-a293-3e9f68ee42ea",
+      "kind": "cabinet",
+      "name": "箱体",
+      "color": "#ad7654",
+      "position": [
+        0,
+        1.07,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.63,
+      "metalness": 0,
+      "visible": true
+    },
+    {
+      "id": "3d146953-3db7-4815-8543-b0a1c27e718f",
+      "kind": "speakers",
+      "name": "扬声单元",
+      "color": "#404748",
+      "position": [
+        0,
+        1.07,
+        0.67
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.44,
+      "metalness": 0,
+      "visible": true
+    },
+    {
+      "id": "827d5fc6-5372-41fa-b987-8ef221b66b37",
+      "kind": "obj",
+      "name": "面片",
+      "color": "#b4a08c",
+      "position": [
+        3,
+        2,
+        0
+      ],
+      "rotation": [
+        12,
+        15,
+        22
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "roughness": 0.44,
+      "metalness": 0,
+      "visible": true,
+      "geometry": {
+        "vertexCount": 6,
+        "positions": "AACAvwAAgL8AAAAAAACAPwAAgL8AAAAAAACAPwAAgD8AAAAAAACAvwAAgL8AAAAAAACAPwAAgD8AAAAAAACAvwAAgD8AAAAA",
+        "normals": "AAAAAAAAAIAAAIA/AAAAAAAAAIAAAIA/AAAAAAAAAIAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/",
+        "uvs": "AAAAAAAAAAAAAIA/AAAAAAAAgD8AAIA/AAAAAAAAAAAAAIA/AACAPwAAAAAAAIA/"
+      }
+    }
+  ]
+}

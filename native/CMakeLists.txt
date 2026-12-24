@@ -10,7 +10,7 @@ target_include_directories(scene PUBLIC src)
 if(MSVC)
     target_compile_options(scene PUBLIC /utf-8)
 endif()
-fang_desktop(Tao NAME "百工·陶" ICON ../src-tauri/icons/icon
+fang_desktop(Tao NAME "百工·陶" ICON assets/icon
     SOURCES src/main.cpp QML Main.qml LIBRARIES scene)
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
